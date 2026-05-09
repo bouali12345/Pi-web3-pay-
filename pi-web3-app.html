@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pi Web3 App</title>
+    <script src="https://sdk.minepi.com/pi-sdk.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@300;400;500;700;900&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --gold: #f5c842;
+            --gold-dark: #c9a227;
+            --gold-glow: rgba(245,200,66,0.35);
+            --deep: #0a0a12;
+            --surface: #13131f;
+            --surface2: #1c1c2e;
+            --border: rgba(245,200,66,0.18);
+            --text: #e8e0f0;
+            --muted: #7a7a9a;
+            --success: #2ecc71;
+            --error: #e74c3c;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Tajawal', sans-serif;
+            background: var(--deep);
+            color: var(--text);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* Background */
+        .bg-orb {
+            position: fixed;
+            border-radius: 50%;
+            filter: blur(80px);
+            opacity: 0.12;
+            pointer-events: none;
+            z-index: 0;
+        }
+        .bg-orb-1 { width: 500px; height: 500px; background: var(--gold); top: -150px; right: -150px; animation: drift 12s ease-in-out infinite; }
+        .bg-orb-2 { width: 400px; height: 400px; background: #7b2ff7; bottom: -100px; left: -100px; animation: drift 15s ease-in-out infinite reverse; }
+        .bg-grid {
+            position: fixed; inset: 0; z-index: 0;
+            background-image: linear-gradient(rgba(245,200,66,0.04) 1px, transparent 1px),
+                              linear-gradient(90deg, rgba(245,200,66,0.04) 1px, transparent 1px);
+            background-size: 40px 40px;
+        }
+
+        @keyframes drift {
+            0%, 100% { transform: translate(0, 0) scale(1); }
+            50% { transform: translate(30px, 30px) scale(1.1); }
+        }
+
+        /* Main Card */
+        .card {
+            position: relative; z-index: 1;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 24px;
+            padding: 40px 36px;
+            width: 94%;
+            max-width: 420px;
+            box-shadow: 0 0 60px rgba(0,0,0,0.5), 0 0 0 1px rgba(245,200,66,0.06);
+            animation: cardIn 0.7s cubic-bezier(0.22,1,0.36,1) both;
+        }
+
+        @keyframes cardIn {
+            from { opacity: 0; transform: translateY(40px) scale(0.97); }
+            to   { opacity: 1; transform: translateY(0) scale(1); }
+        }
+
+        /* Header */
+        .header { text-align: center; margin-bottom: 32px; }
+        .pi-symbol {
+            font-size: 56px;
+            font-weight: 900;
+            background: linear-gradient(135deg, var(--gold), #fff5c0, var(--gold-dark));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            line-height: 1;
+            display: block;
+            margin-bottom: 8px;
+            filter: drop-shadow(0 0 20px var(--gold-glow));
+        }
+        .header h1 { font-size: 22px; font-weight: 700; color: var(--text); letter-spacing: 1px; }
+        .header p { font-size: 13px; color: var(--muted); margin-top: 4px; }
+
+        /* Divider */
+        .divider {
+            height: 1px;
+            background: linear-gradient(90deg, transparent, var(--border), transparent);
+            margin: 28px 0;
+        }
+
+        /* Status Bar */
+        .status-bar {
+            display: flex; align-items: center; gap: 10px;
+            padding: 12px 16px;
+            border-radius: 10px;
+            font-size: 13px;
+            font-weight: 500;
+            margin-bottom: 20px;
+            border: 1px solid transparent;
+            transition: all 0.4s ease;
+        }
+        .status-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+
+        .status-loading { background: rgba(245,200,66,0.08); border-color: rgba(245,200,66,0.2); color: var(--gold); }
+        .status-loading .status-dot { background: var(--gold); animation: pulse 1.2s infinite; }
+
+        .status-success { background: rgba(46,204,113,0.08); border-color: rgba(46,204,113,0.2); color: var(--success); }
+        .status-success .status-dot { background: var(--success); }
+
+        .status-error { background: rgba(231,76,60,0.08); border-color: rgba(231,76,60,0.2); color: var(--error); }
+        .status-error .status-dot { background: var(--error); }
+
+        .status-info { background: rgba(123,47,247,0.08); border-color: rgba(123,47,247,0.2); color: #a77bf5; }
+        .status-info .status-dot { background: #a77bf5; }
+
+        @keyframes pulse { 0%,100% { opacity:1; } 50% { opacity:0.3; } }
+
+        /* User Info */
+        .user-card {
+            background: var(--surface2);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 16px 18px;
+            margin-bottom: 20px;
+            display: none;
+            animation: fadeIn 0.5s ease both;
+        }
+        .user-card.visible { display: block; }
+        .user-card-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+        .user-card-row:last-child { margin-bottom: 0; }
+        .user-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; }
+        .user-value { font-size: 14px; font-weight: 600; color: var(--gold); }
+        .user-uid { font-size: 11px; color: var(--muted); font-family: monospace; word-break: break-all; text-align: left; direction: ltr; }
+
+        @keyframes fadeIn { from { opacity:0; transform: translateY(-8px); } to { opacity:1; transform: translateY(0); } }
+
+        /* Buttons */
+        .btn {
+            width: 100%; padding: 14px 20px;
+            border: none; border-radius: 12px;
+            font-family: 'Tajawal', sans-serif;
+            font-size: 15px; font-weight: 700;
+            cursor: pointer;
+            transition: all 0.25s ease;
+            position: relative; overflow: hidden;
+            margin-bottom: 12px;
+            letter-spacing: 0.5px;
+        }
+        .btn:last-child { margin-bottom: 0; }
+        .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--gold), var(--gold-dark));
+            color: #0a0a12;
+            box-shadow: 0 4px 20px var(--gold-glow);
+        }
+        .btn-primary:not(:disabled):hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 30px var(--gold-glow);
+        }
+        .btn-primary:not(:disabled):active { transform: translateY(0); }
+
+        .btn-secondary {
+            background: var(--surface2);
+            color: var(--text);
+            border: 1px solid var(--border);
+        }
+        .btn-secondary:not(:disabled):hover {
+            background: rgba(245,200,66,0.08);
+            border-color: var(--gold);
+            color: var(--gold);
+        }
+
+        .btn-danger {
+            background: rgba(231,76,60,0.1);
+            color: var(--error);
+            border: 1px solid rgba(231,76,60,0.25);
+        }
+        .btn-danger:not(:disabled):hover { background: rgba(231,76,60,0.2); }
+
+        /* Shine effect */
+        .btn-primary::before {
+            content: '';
+            position: absolute; top: 0; left: -100%;
+            width: 60%; height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent);
+            transition: left 0.5s ease;
+        }
+        .btn-primary:not(:disabled):hover::before { left: 150%; }
+
+        /* Payment Section */
+        .payment-section { display: none; }
+        .payment-section.visible { display: block; animation: fadeIn 0.5s ease both; }
+
+        .section-title {
+            font-size: 12px;
+            color: var(--muted);
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            margin-bottom: 14px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .section-title::after {
+            content: '';
+            flex: 1;
+            height: 1px;
+            background: var(--border);
+        }
+
+        /* Amount Input */
+        .amount-wrapper {
+            background: var(--surface2);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 14px 18px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 12px;
+            transition: border-color 0.25s;
+        }
+        .amount-wrapper:focus-within { border-color: var(--gold); }
+        .amount-pi { font-size: 22px; font-weight: 900; color: var(--gold); line-height: 1; }
+        .amount-input {
+            background: transparent;
+            border: none; outline: none;
+            font-family: 'Tajawal', sans-serif;
+            font-size: 22px; font-weight: 700;
+            color: var(--text);
+            width: 100%;
+            text-align: right;
+        }
+        .amount-input::-webkit-outer-spin-button,
+        .amount-input::-webkit-inner-spin-button { -webkit-appearance: none; }
+
+        /* Payment History */
+        .history { margin-top: 20px; }
+        .history-item {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 10px 14px;
+            background: var(--surface2);
+            border-radius: 8px;
+            margin-bottom: 8px;
+            font-size: 13px;
+            border: 1px solid var(--border);
+            animation: fadeIn 0.3s ease both;
+        }
+        .history-item .hi-amount { color: var(--gold); font-weight: 700; }
+        .history-item .hi-status { font-size: 11px; padding: 2px 8px; border-radius: 20px; }
+        .hi-status.success { background: rgba(46,204,113,0.15); color: var(--success); }
+        .hi-status.pending { background: rgba(245,200,66,0.15); color: var(--gold); }
+        .hi-status.cancelled { background: rgba(231,76,60,0.12); color: var(--error); }
+
+        /* Footer */
+        .footer { text-align: center; margin-top: 24px; font-size: 11px; color: var(--muted); }
+        .footer span { color: var(--gold); font-weight: 600; }
+
+        /* Loading spinner in button */
+        .spinner {
+            width: 16px; height: 16px;
+            border: 2px solid rgba(10,10,18,0.3);
+            border-top-color: #0a0a12;
+            border-radius: 50%;
+            animation: spin 0.7s linear infinite;
+            display: inline-block;
+            vertical-align: middle;
+            margin-left: 8px;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+
+<div class="bg-orb bg-orb-1"></div>
+<div class="bg-orb bg-orb-2"></div>
+<div class="bg-grid"></div>
+
+<div class="card">
+
+    <div class="header">
+        <span class="pi-symbol">π</span>
+        <h1>Pi Web3 App</h1>
+        <p>منصة المدفوعات اللامركزية</p>
+    </div>
+
+    <div id="status-bar" class="status-bar status-loading">
+        <div class="status-dot"></div>
+        <span id="status-text">جاري تهيئة النظام...</span>
+    </div>
+
+    <!-- User Info (hidden until login) -->
+    <div id="user-card" class="user-card">
+        <div class="user-card-row">
+            <span class="user-label">المستخدم</span>
+            <span class="user-value" id="username">--</span>
+        </div>
+        <div class="user-label" style="margin-bottom:4px;">المعرف</div>
+        <div class="user-uid" id="uid">--</div>
+    </div>
+
+    <!-- Auth Button -->
+    <button id="signin-btn" class="btn btn-primary">
+        🔐 تسجيل الدخول بـ Pi
+    </button>
+
+    <!-- Payment Section -->
+    <div id="payment-section" class="payment-section">
+
+        <div class="divider"></div>
+        <div class="section-title">إرسال دفعة</div>
+
+        <div class="amount-wrapper">
+            <span class="amount-pi">π</span>
+            <input
+                type="number"
+                id="amount-input"
+                class="amount-input"
+                value="1"
+                min="0.001"
+                step="0.1"
+                placeholder="0.00"
+            />
+        </div>
+
+        <button id="pay-btn" class="btn btn-primary">
+            💸 إرسال الدفعة
+        </button>
+
+        <button id="signout-btn" class="btn btn-danger">
+            🚪 تسجيل الخروج
+        </button>
+
+        <!-- Payment History -->
+        <div id="history" class="history"></div>
+    </div>
+
+    <div class="footer">مدعوم بشبكة <span>Pi Network</span> · Sandbox Mode</div>
+
+</div>
+
+<script>
+    // ─── State ───────────────────────────────────────────
+    let currentUser = null;
+    let paymentHistory = [];
+
+    // ─── UI Helpers ──────────────────────────────────────
+    function setStatus(text, type = 'loading') {
+        const bar  = document.getElementById('status-bar');
+        const span = document.getElementById('status-text');
+        bar.className  = `status-bar status-${type}`;
+        span.innerText = text;
+    }
+
+    function showUser(user) {
+        currentUser = user;
+        document.getElementById('username').innerText = user.username;
+        document.getElementById('uid').innerText      = user.uid;
+        document.getElementById('user-card').classList.add('visible');
+        document.getElementById('signin-btn').style.display   = 'none';
+        document.getElementById('payment-section').classList.add('visible');
+    }
+
+    function hideUser() {
+        currentUser = null;
+        document.getElementById('user-card').classList.remove('visible');
+        document.getElementById('signin-btn').style.display   = '';
+        document.getElementById('payment-section').classList.remove('visible');
+        document.getElementById('history').innerHTML = '';
+        paymentHistory = [];
+    }
+
+    function addHistory(amount, status) {
+        paymentHistory.unshift({ amount, status, time: new Date().toLocaleTimeString('ar-SA') });
+        renderHistory();
+    }
+
+    function renderHistory() {
+        const el = document.getElementById('history');
+        if (!paymentHistory.length) { el.innerHTML = ''; return; }
+        el.innerHTML = paymentHistory.map(p => `
+            <div class="history-item">
+                <span>${p.time}</span>
+                <span class="hi-amount">π ${p.amount}</span>
+                <span class="hi-status ${p.status}">${
+                    p.status === 'success'   ? '✅ مكتمل'  :
+                    p.status === 'cancelled' ? '❌ ملغى'   : '⏳ معلق'
+                }</span>
+            </div>
+        `).join('');
+    }
+
+    function setPayBtn(loading) {
+        const btn = document.getElementById('pay-btn');
+        if (loading) {
+            btn.innerHTML = 'جاري المعالجة <span class="spinner"></span>';
+            btn.disabled  = true;
+        } else {
+            btn.innerHTML = '💸 إرسال الدفعة';
+            btn.disabled  = false;
+        }
+    }
+
+    // ─── Pi Auth ─────────────────────────────────────────
+    async function initPi() {
+        if (!window.Pi) {
+            setStatus('يرجى فتح التطبيق داخل Pi Browser ⚠️', 'error');
+            document.getElementById('signin-btn').disabled = true;
+            return;
+        }
+        try {
+            await Pi.init({ version: "2.0", sandbox: true });
+            setStatus('جاهز لتسجيل الدخول', 'info');
+        } catch (e) {
+            setStatus('خطأ في تهيئة Pi SDK', 'error');
+            console.error(e);
+        }
+    }
+
+    async function signIn() {
+        setStatus('جاري تسجيل الدخول...', 'loading');
+        document.getElementById('signin-btn').disabled = true;
+
+        try {
+            const auth = await Pi.authenticate(['username'], onIncompletePayment);
+            showUser(auth.user);
+            setStatus(`مرحباً، ${auth.user.username} ✅`, 'success');
+            console.log('AccessToken:', auth.accessToken);
+            // أرسل auth.accessToken إلى الـ Backend للتحقق
+        } catch (e) {
+            setStatus('فشل تسجيل الدخول ❌', 'error');
+            document.getElementById('signin-btn').disabled = false;
+            console.error(e);
+        }
+    }
+
+    function signOut() {
+        hideUser();
+        setStatus('تم تسجيل الخروج بنجاح', 'info');
+    }
+
+    // ─── Incomplete Payment Handler ───────────────────────
+    function onIncompletePayment(payment) {
+        console.warn('دفعة معلقة غير مكتملة:', payment);
+        setStatus('توجد دفعة معلقة، يرجى الانتظار...', 'loading');
+        // في الإنتاج: أرسل للـ Backend للتعامل مع الدفعة المعلقة
+        // Backend سيقرر: complete أو cancel
+    }
+
+    // ─── Pi Payment ──────────────────────────────────────
+    async function makePayment() {
+        const amount = parseFloat(document.getElementById('amount-input').value);
+        if (!amount || amount <= 0) {
+            setStatus('أدخل مبلغاً صحيحاً', 'error');
+            return;
+        }
+
+        setPayBtn(true);
+        setStatus('جاري إنشاء الدفعة...', 'loading');
+
+        const memo     = `دفعة بقيمة π ${amount}`;
+        const metadata = { userId: currentUser?.uid, timestamp: Date.now() };
+
+        try {
+            await Pi.createPayment(amount, memo, metadata, {
+
+                // 1️⃣ الـ SDK أنشأ paymentId → أرسله للـ Backend للموافقة
+                onReadyForServerApproval: function(paymentId) {
+                    console.log('paymentId:', paymentId);
+                    setStatus('في انتظار موافقة السيرفر...', 'loading');
+
+                    /*
+                     * ──────────────────────────────────────────────
+                     * في تطبيق حقيقي: أرسل paymentId إلى الـ Backend
+                     * ──────────────────────────────────────────────
+                     * fetch('/api/approve-payment', {
+                     *   method: 'POST',
+                     *   headers: { 'Content-Type': 'application/json' },
+                     *   body: JSON.stringify({ paymentId })
+                     * });
+                     *
+                     * Backend:
+                     * POST https://api.minepi.com/v2/payments/{paymentId}/approve
+                     * Authorization: Key YOUR_API_KEY
+                     */
+                },
+
+                // 2️⃣ المستخدم وافق في تطبيق Pi → أرسل txid للـ Backend لإتمام الدفعة
+                onReadyForServerCompletion: function(paymentId, txid) {
+                    console.log('txid:', txid);
+                    setStatus('جاري تأكيد الدفعة...', 'loading');
+
+                    /*
+                     * ──────────────────────────────────────────────
+                     * في تطبيق حقيقي: أرسل txid للـ Backend
+                     * ──────────────────────────────────────────────
+                     * fetch('/api/complete-payment', {
+                     *   method: 'POST',
+                     *   headers: { 'Content-Type': 'application/json' },
+                     *   body: JSON.stringify({ paymentId, txid })
+                     * });
+                     *
+                     * Backend:
+                     * POST https://api.minepi.com/v2/payments/{paymentId}/complete
+                     * Authorization: Key YOUR_API_KEY
+                     * Body: { txid }
+                     *
+                     * بعد النجاح: أعطِ المستخدم ما دفع من أجله ✅
+                     */
+
+                    // محاكاة النجاح (للعرض فقط)
+                    setStatus(`تمت الدفعة بنجاح ✅ — π ${amount}`, 'success');
+                    addHistory(amount, 'success');
+                    setPayBtn(false);
+                },
+
+                // 3️⃣ ألغى المستخدم
+                onCancel: function(paymentId) {
+                    console.log('إلغاء:', paymentId);
+                    setStatus('تم إلغاء الدفعة', 'error');
+                    addHistory(amount, 'cancelled');
+                    setPayBtn(false);
+                },
+
+                // 4️⃣ خطأ
+                onError: function(error, payment) {
+                    console.error('خطأ في الدفعة:', error, payment);
+                    setStatus('حدث خطأ في الدفعة ❌', 'error');
+                    addHistory(amount, 'cancelled');
+                    setPayBtn(false);
+                }
+            });
+
+        } catch (e) {
+            setStatus('فشل إنشاء الدفعة ❌', 'error');
+            setPayBtn(false);
+            console.error(e);
+        }
+    }
+
+    // ─── Events ──────────────────────────────────────────
+    document.getElementById('signin-btn').onclick = signIn;
+    document.getElementById('pay-btn').onclick     = makePayment;
+    document.getElementById('signout-btn').onclick = signOut;
+
+    // ─── Init ────────────────────────────────────────────
+    window.addEventListener('load', initPi);
+</script>
+
+</body>
+</html>
